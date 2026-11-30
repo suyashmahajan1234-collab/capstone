@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\build\XYZEvents.Api.props" />
+</Project>
