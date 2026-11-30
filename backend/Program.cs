@@ -9,8 +9,16 @@ using XYZEvents.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var isAzure = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME"));
+var azureHome = Environment.GetEnvironmentVariable("HOME");
+var dataDir = isAzure && !string.IsNullOrEmpty(azureHome)
+    ? Path.Combine(azureHome, "data", "xyzevents")
+    : builder.Environment.ContentRootPath;
+
+Directory.CreateDirectory(dataDir);
+
 builder.Services.AddDataProtection()
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, ".keys")));
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, ".keys")));
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -21,8 +29,12 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+var connectionString = isAzure
+    ? $"Data Source={Path.Combine(dataDir, "xyzevents.db")}"
+    : builder.Configuration.GetConnectionString("DefaultConnection");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlite(connectionString));
 
 builder.Services.AddScoped<JwtService>();
 
@@ -72,8 +84,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FrontendPolicy");
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapFallbackToFile("index.html");
 
 app.Run();
